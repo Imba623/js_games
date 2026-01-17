@@ -210,6 +210,23 @@
             font-weight: bold;
         }
         
+        .dayTransition {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 5;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.5s;
+        }
+        
         #mobileControls {
             display: none;
             position: absolute;
@@ -334,6 +351,18 @@
             <div style="font-size: 14px; margin-top: 5px;">R - перезарядка</div>
         </div>
         
+        <!-- Экран перехода между днями -->
+        <div id="dayTransition" class="dayTransition">
+            <h1 style="font-size: 48px; color: #ff9900; margin-bottom: 20px;">ДЕНЬ <span id="nextDayNumber">2</span></h1>
+            <p style="font-size: 24px; margin-bottom: 30px; color: #fff;">Приготовьтесь!</p>
+            <p style="font-size: 18px; color: #ccc; max-width: 80%; text-align: center;">
+                Зомби становятся сильнее и быстрее с каждым днём!
+            </p>
+            <div style="margin-top: 30px; font-size: 20px; color: #4cc9f0;">
+                <span id="countdown">3</span>
+            </div>
+        </div>
+        
         <div id="startScreen">
             <h1 class="screenTitle">ЗОМБИ-ШУТЕР</h1>
             <p class="screenText">Выживайте как можно дольше в зомби-апокалипсисе!</p>
@@ -390,6 +419,9 @@
         const maxAmmoElement = document.getElementById('maxAmmo');
         const currentAmmoElement = document.getElementById('currentAmmo');
         const dayCounterElement = document.getElementById('dayCounter');
+        const dayTransitionElement = document.getElementById('dayTransition');
+        const nextDayNumberElement = document.getElementById('nextDayNumber');
+        const countdownElement = document.getElementById('countdown');
         
         // Мобильные элементы управления
         const reloadBtn = document.getElementById('reloadBtn');
@@ -410,6 +442,8 @@
         let joystickActive = false;
         let joystickX = 0;
         let joystickY = 0;
+        let isDayTransition = false;
+        let dayTransitionTimeout = null;
         
         // Обновление рекорда на стартовом экране
         highScoreElement.textContent = `Рекорд выживания: ${highScore} дней`;
@@ -462,11 +496,8 @@
         const daySettings = {
             baseZombies: 5,
             zombiesIncrease: 3,
-            itemSpawnChance: 0.02,
-            dayDuration: 60000 // 60 секунд на день
+            itemSpawnChance: 0.02
         };
-        
-        let dayStartTime = 0;
         
         // Инициализация игры
         function initGame() {
@@ -492,6 +523,10 @@
             particles = [];
             items = [];
             
+            // Скрыть переход между днями
+            dayTransitionElement.style.opacity = '0';
+            isDayTransition = false;
+            
             // Создание первого дня
             spawnDay();
             
@@ -512,7 +547,6 @@
         // Создание дня (волны зомби)
         function spawnDay() {
             const zombieCount = daySettings.baseZombies + (day - 1) * daySettings.zombiesIncrease;
-            dayStartTime = Date.now();
             
             for (let i = 0; i < zombieCount; i++) {
                 // Выбираем случайный тип зомби с учетом дня
@@ -566,6 +600,49 @@
             dayCounterElement.textContent = `День ${day}`;
         }
         
+        // Запуск перехода к следующему дню
+        function startDayTransition() {
+            if (isDayTransition) return;
+            
+            isDayTransition = true;
+            dayTransitionElement.style.opacity = '1';
+            nextDayNumberElement.textContent = day + 1;
+            
+            let countdown = 3;
+            countdownElement.textContent = countdown;
+            
+            // Анимация обратного отсчета
+            const countdownInterval = setInterval(() => {
+                countdown--;
+                countdownElement.textContent = countdown;
+                
+                if (countdown <= 0) {
+                    clearInterval(countdownInterval);
+                    
+                    // Переход к следующему дню
+                    dayTransitionElement.style.opacity = '0';
+                    isDayTransition = false;
+                    
+                    // Увеличение дня
+                    day++;
+                    
+                    // Восстановление здоровья игрока в начале нового дня
+                    player.health = Math.min(player.maxHealth, player.health + 20);
+                    updateHealthBar();
+                    
+                    // Полная перезарядка оружия
+                    weapons.forEach(weapon => {
+                        weapon.ammo = weapon.maxAmmo;
+                    });
+                    updateAmmoDisplay();
+                    
+                    // Создание нового дня
+                    spawnDay();
+                    updateUI();
+                }
+            }, 1000);
+        }
+        
         // Отслеживание положения мыши
         canvas.addEventListener('mousemove', (e) => {
             const rect = canvas.getBoundingClientRect();
@@ -574,7 +651,7 @@
         });
         
         canvas.addEventListener('mousedown', (e) => {
-            if (gameRunning && !gamePaused) {
+            if (gameRunning && !gamePaused && !isDayTransition) {
                 player.isShooting = true;
             }
         });
@@ -599,19 +676,19 @@
             
             // Перезарядка
             if (e.key === 'r' || e.key === 'R' || e.key === 'к' || e.key === 'К') {
-                if (gameRunning && !gamePaused && !isReloading) {
+                if (gameRunning && !gamePaused && !isReloading && !isDayTransition) {
                     reloadWeapon();
                 }
             }
             
             // Смена оружия
-            if (e.key === '1' && gameRunning && !gamePaused) {
+            if (e.key === '1' && gameRunning && !gamePaused && !isDayTransition) {
                 switchWeapon(0);
             }
-            if (e.key === '2' && gameRunning && !gamePaused) {
+            if (e.key === '2' && gameRunning && !gamePaused && !isDayTransition) {
                 switchWeapon(1);
             }
-            if (e.key === '3' && gameRunning && !gamePaused) {
+            if (e.key === '3' && gameRunning && !gamePaused && !isDayTransition) {
                 switchWeapon(2);
             }
         });
@@ -655,7 +732,7 @@
             // Кнопка стрельбы
             shootBtn.addEventListener('touchstart', (e) => {
                 e.preventDefault();
-                if (gameRunning && !gamePaused) {
+                if (gameRunning && !gamePaused && !isDayTransition) {
                     player.isShooting = true;
                 }
             });
@@ -668,7 +745,7 @@
             // Кнопка перезарядки
             reloadBtn.addEventListener('touchstart', (e) => {
                 e.preventDefault();
-                if (gameRunning && !gamePaused && !isReloading) {
+                if (gameRunning && !gamePaused && !isReloading && !isDayTransition) {
                     reloadWeapon();
                 }
             });
@@ -676,7 +753,7 @@
             // Кнопка смены оружия
             weaponBtn.addEventListener('touchstart', (e) => {
                 e.preventDefault();
-                if (gameRunning && !gamePaused) {
+                if (gameRunning && !gamePaused && !isDayTransition) {
                     currentWeapon = (currentWeapon + 1) % weapons.length;
                     weaponBtn.textContent = currentWeapon + 1;
                     updateAmmoDisplay();
@@ -738,6 +815,9 @@
         
         // Обновление игрока
         function updatePlayer() {
+            // Если переход между днями - не обновляем игрока
+            if (isDayTransition) return;
+            
             // Поворот игрока к курсору мыши
             const dx = mouseX - player.x;
             const dy = mouseY - player.y;
@@ -902,6 +982,12 @@
                             
                             // Обновление интерфейса
                             updateUI();
+                            
+                            // Проверка, все ли зомби убиты
+                            if (zombies.length === 0) {
+                                // Запуск перехода к следующему дню
+                                startDayTransition();
+                            }
                         }
                         
                         break;
@@ -912,6 +998,9 @@
         
         // Обновление зомби
         function updateZombies() {
+            // Если переход между днями - не обновляем зомби
+            if (isDayTransition) return;
+            
             for (let i = zombies.length - 1; i >= 0; i--) {
                 const zombie = zombies[i];
                 
@@ -944,17 +1033,6 @@
                         gameOver();
                     }
                 }
-            }
-            
-            // Проверка завершения дня
-            if (zombies.length === 0 && Date.now() - dayStartTime > daySettings.dayDuration) {
-                day++;
-                spawnDay();
-                updateUI();
-                
-                // Восстановление здоровья игрока в начале нового дня
-                player.health = Math.min(player.maxHealth, player.health + 20);
-                updateHealthBar();
             }
         }
         
