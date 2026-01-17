@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Бесконечный 2D Шутер</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+            color: #fff;
+        }
+        
+        #gameContainer {
+            position: relative;
+            width: 800px;
+            height: 600px;
+        }
+        
+        #gameCanvas {
+            background-color: #0f3460;
+            border: 3px solid #e94560;
+            border-radius: 5px;
+            box-shadow: 0 0 20px rgba(233, 69, 96, 0.5);
+        }
+        
+        #uiOverlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 15px;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+        }
+        
+        .uiPanel {
+            background-color: rgba(15, 52, 96, 0.8);
+            border: 2px solid #e94560;
+            border-radius: 10px;
+            padding: 10px 15px;
+            min-width: 150px;
+        }
+        
+        #gameTitle {
+            text-align: center;
+            font-size: 24px;
+            margin-bottom: 10px;
+            color: #e94560;
+            text-shadow: 0 0 5px rgba(233, 69, 96, 0.7);
+        }
+        
+        #gameOverScreen, #startScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(15, 52, 96, 0.95);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+            border-radius: 5px;
+        }
+        
+        #startScreen {
+            display: flex;
+        }
+        
+        #gameOverScreen {
+            display: none;
+        }
+        
+        .screenTitle {
+            font-size: 36px;
+            color: #e94560;
+            margin-bottom: 20px;
+            text-shadow: 0 0 10px rgba(233, 69, 96, 0.7);
+        }
+        
+        .screenText {
+            font-size: 18px;
+            margin-bottom: 15px;
+            text-align: center;
+            max-width: 80%;
+            line-height: 1.5;
+        }
+        
+        .screenStats {
+            font-size: 20px;
+            margin: 10px 0;
+            color: #4cc9f0;
+        }
+        
+        .actionButton {
+            background: linear-gradient(to bottom, #e94560, #c2185b);
+            border: none;
+            border-radius: 30px;
+            color: white;
+            font-size: 20px;
+            padding: 12px 30px;
+            margin-top: 20px;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 5px 15px rgba(233, 69, 96, 0.4);
+        }
+        
+        .actionButton:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(233, 69, 96, 0.6);
+        }
+        
+        .actionButton:active {
+            transform: translateY(1px);
+            box-shadow: 0 3px 10px rgba(233, 69, 96, 0.4);
+        }
+        
+        #controlsInfo {
+            margin-top: 30px;
+            font-size: 16px;
+            color: #a5b1c2;
+            text-align: center;
+            line-height: 1.6;
+        }
+        
+        .key {
+            display: inline-block;
+            background-color: #0f3460;
+            border: 1px solid #e94560;
+            border-radius: 5px;
+            padding: 2px 8px;
+            margin: 0 3px;
+            font-family: monospace;
+        }
+        
+        .healthBar {
+            width: 100%;
+            height: 20px;
+            background-color: #333;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 5px;
+            border: 1px solid #444;
+        }
+        
+        .healthFill {
+            height: 100%;
+            background: linear-gradient(to right, #f00, #ff8c00, #0f0);
+            transition: width 0.3s;
+        }
+        
+        .waveIndicator {
+            color: #4cc9f0;
+            font-weight: bold;
+        }
+        
+        #mobileControls {
+            display: none;
+            position: absolute;
+            bottom: 20px;
+            width: 100%;
+            justify-content: space-around;
+            pointer-events: none;
+        }
+        
+        .mobileBtn {
+            width: 70px;
+            height: 70px;
+            background-color: rgba(233, 69, 96, 0.7);
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 24px;
+            color: white;
+            pointer-events: auto;
+            touch-action: manipulation;
+            user-select: none;
+        }
+        
+        @media (max-width: 850px) {
+            #gameContainer {
+                width: 100vw;
+                height: 100vh;
+            }
+            
+            #gameCanvas {
+                width: 100%;
+                height: 100%;
+                border: none;
+                border-radius: 0;
+            }
+            
+            #gameOverScreen, #startScreen {
+                border-radius: 0;
+            }
+            
+            .uiPanel {
+                padding: 5px 10px;
+                min-width: 120px;
+                font-size: 14px;
+            }
+            
+            #mobileControls {
+                display: flex;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+        
+        <div id="uiOverlay">
+            <div class="uiPanel">
+                <div>Очки: <span id="score">0</span></div>
+                <div>Волна: <span id="wave" class="waveIndicator">1</span></div>
+                <div>Убито: <span id="kills">0</span></div>
+            </div>
+            
+            <div class="uiPanel">
+                <div>Здоровье:</div>
+                <div class="healthBar">
+                    <div id="healthFill" class="healthFill" style="width: 100%"></div>
+                </div>
+            </div>
+        </div>
+        
+        <div id="startScreen">
+            <h1 class="screenTitle">БЕСКОНЕЧНЫЙ ШУТЕР</h1>
+            <p class="screenText">Уничтожайте врагов, переживайте волны атак и набирайте как можно больше очков!</p>
+            <p class="screenText">Избегайте столкновений с врагами и их снарядами.</p>
+            <div id="highScore" class="screenStats">Рекорд: 0</div>
+            <button id="startButton" class="actionButton">НАЧАТЬ ИГРУ</button>
+            
+            <div id="controlsInfo">
+                <p><span class="key">WASD</span> или <span class="key">←↑↓→</span> - движение</p>
+                <p><span class="key">ПРОБЕЛ</span> или <span class="key">ЛКМ</span> - стрельба</p>
+                <p><span class="key">P</span> - пауза</p>
+            </div>
+        </div>
+        
+        <div id="gameOverScreen">
+            <h1 class="screenTitle">ИГРА ОКОНЧЕНА</h1>
+            <p class="screenText">Вы были уничтожены врагами!</p>
+            <div class="screenStats">Ваш счет: <span id="finalScore">0</span></div>
+            <div class="screenStats">Лучший результат: <span id="finalHighScore">0</span></div>
+            <div class="screenStats">Волна: <span id="finalWave">1</span></div>
+            <div class="screenStats">Уничтожено врагов: <span id="finalKills">0</span></div>
+            <button id="restartButton" class="actionButton">ИГРАТЬ СНОВА</button>
+        </div>
+        
+        <div id="mobileControls">
+            <div class="mobileBtn" id="upBtn">↑</div>
+            <div class="mobileBtn" id="leftBtn">←</div>
+            <div class="mobileBtn" id="shootBtn">⚡</div>
+            <div class="mobileBtn" id="rightBtn">→</div>
+            <div class="mobileBtn" id="downBtn">↓</div>
+        </div>
+    </div>
+
+    <script>
+        // Элементы DOM
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const startScreen = document.getElementById('startScreen');
+        const gameOverScreen = document.getElementById('gameOverScreen');
+        const startButton = document.getElementById('startButton');
+        const restartButton = document.getElementById('restartButton');
+        const scoreElement = document.getElementById('score');
+        const waveElement = document.getElementById('wave');
+        const killsElement = document.getElementById('kills');
+        const healthFill = document.getElementById('healthFill');
+        const finalScoreElement = document.getElementById('finalScore');
+        const finalHighScoreElement = document.getElementById('finalHighScore');
+        const finalWaveElement = document.getElementById('finalWave');
+        const finalKillsElement = document.getElementById('finalKills');
+        const highScoreElement = document.getElementById('highScore');
+        
+        // Мобильные элементы управления
+        const upBtn = document.getElementById('upBtn');
+        const downBtn = document.getElementById('downBtn');
+        const leftBtn = document.getElementById('leftBtn');
+        const rightBtn = document.getElementById('rightBtn');
+        const shootBtn = document.getElementById('shootBtn');
+        
+        // Игровые переменные
+        let gameRunning = false;
+        let gamePaused = false;
+        let score = 0;
+        let wave = 1;
+        let kills = 0;
+        let highScore = localStorage.getItem('shooterHighScore') || 0;
+        let animationFrameId;
+        
+        // Обновление рекорда на стартовом экране
+        highScoreElement.textContent = `Рекорд: ${highScore}`;
+        
+        // Объект игрока
+        const player = {
+            x: canvas.width / 2,
+            y: canvas.height / 2,
+            width: 30,
+            height: 30,
+            speed: 5,
+            health: 100,
+            maxHealth: 100,
+            color: '#4cc9f0',
+            lastShot: 0,
+            shotDelay: 300, // мс между выстрелами
+            isMovingUp: false,
+            isMovingDown: false,
+            isMovingLeft: false,
+            isMovingRight: false,
+            isShooting: false
+        };
+        
+        // Массивы объектов игры
+        let bullets = [];
+        let enemies = [];
+        let enemyBullets = [];
+        let particles = [];
+        let powerUps = [];
+        
+        // Настройки врагов
+        const enemyTypes = [
+            { color: '#e94560', speed: 1.5, health: 30, score: 10, size: 25 }, // Базовый
+            { color: '#ff9a00', speed: 1.0, health: 60, score: 20, size: 35 }, // Танк
+            { color: '#9d4edd', speed: 2.5, health: 20, score: 15, size: 20 }  // Быстрый
+        ];
+        
+        // Настройки волн
+        const waveSettings = {
+            baseEnemies: 5,
+            enemiesIncrease: 3,
+            enemyShootChance: 0.005,
+            powerUpChance: 0.01
+        };
+        
+        // Инициализация игры
+        function initGame() {
+            score = 0;
+            wave = 1;
+            kills = 0;
+            
+            // Сброс игрока
+            player.x = canvas.width / 2;
+            player.y = canvas.height / 2;
+            player.health = player.maxHealth;
+            updateHealthBar();
+            
+            // Очистка массивов
+            bullets = [];
+            enemies = [];
+            enemyBullets = [];
+            particles = [];
+            powerUps = [];
+            
+            // Создание первой волны врагов
+            spawnWave();
+            
+            // Обновление интерфейса
+            updateUI();
+            
+            // Скрыть экраны
+            startScreen.style.display = 'none';
+            gameOverScreen.style.display = 'none';
+            
+            gameRunning = true;
+            gamePaused = false;
+            
+            // Запуск игрового цикла
+            gameLoop();
+        }
+        
+        // Создание волны врагов
+        function spawnWave() {
+            const enemyCount = waveSettings.baseEnemies + (wave - 1) * waveSettings.enemiesIncrease;
+            
+            for (let i = 0; i < enemyCount; i++) {
+                // Выбираем случайный тип врага с учетом волны
+                let typeIndex = 0;
+                const rand = Math.random();
+                
+                if (wave > 3 && rand < 0.3) typeIndex = 2; // Быстрые враги с 3 волны
+                if (wave > 5 && rand < 0.2) typeIndex = 1; // Танки с 5 волны
+                
+                const type = enemyTypes[typeIndex];
+                
+                // Определяем позицию врага за пределами экрана
+                let x, y;
+                const side = Math.floor(Math.random() * 4); // 0: верх, 1: право, 2: низ, 3: лево
+                
+                switch(side) {
+                    case 0: // Верх
+                        x = Math.random() * canvas.width;
+                        y = -type.size;
+                        break;
+                    case 1: // Право
+                        x = canvas.width + type.size;
+                        y = Math.random() * canvas.height;
+                        break;
+                    case 2: // Низ
+                        x = Math.random() * canvas.width;
+                        y = canvas.height + type.size;
+                        break;
+                    case 3: // Лево
+                        x = -type.size;
+                        y = Math.random() * canvas.height;
+                        break;
+                }
+                
+                enemies.push({
+                    x: x,
+                    y: y,
+                    width: type.size,
+                    height: type.size,
+                    speed: type.speed + Math.random() * 0.5,
+                    health: type.health,
+                    maxHealth: type.health,
+                    color: type.color,
+                    scoreValue: type.score,
+                    type: typeIndex
+                });
+            }
+        }
+        
+        // Обработка ввода с клавиатуры
+        const keys = {};
+        
+        window.addEventListener('keydown', (e) => {
+            keys[e.key.toLowerCase()] = true;
+            
+            // Пауза при нажатии P
+            if (e.key === 'p' || e.key === 'P' || e.key === 'ь' || e.key === 'Ь') {
+                if (gameRunning) {
+                    gamePaused = !gamePaused;
+                    if (!gamePaused) gameLoop();
+                }
+            }
+        });
+        
+        window.addEventListener('keyup', (e) => {
+            keys[e.key.toLowerCase()] = false;
+        });
+        
+        // Обработка кликов мыши
+        canvas.addEventListener('mousedown', (e) => {
+            if (gameRunning && !gamePaused) {
+                player.isShooting = true;
+            }
+        });
+        
+        canvas.addEventListener('mouseup', (e) => {
+            player.isShooting = false;
+        });
+        
+        // Мобильные элементы управления
+        function setupMobileControls() {
+            const handlePress = (direction, value) => {
+                if (!gameRunning || gamePaused) return;
+                
+                if (direction === 'up') player.isMovingUp = value;
+                if (direction === 'down') player.isMovingDown = value;
+                if (direction === 'left') player.isMovingLeft = value;
+                if (direction === 'right') player.isMovingRight = value;
+                if (direction === 'shoot') player.isShooting = value;
+            };
+            
+            // Нажатия
+            upBtn.addEventListener('touchstart', (e) => { e.preventDefault(); handlePress('up', true); });
+            downBtn.addEventListener('touchstart', (e) => { e.preventDefault(); handlePress('down', true); });
+            leftBtn.addEventListener('touchstart', (e) => { e.preventDefault(); handlePress('left', true); });
+            rightBtn.addEventListener('touchstart', (e) => { e.preventDefault(); handlePress('right', true); });
+            shootBtn.addEventListener('touchstart', (e) => { e.preventDefault(); handlePress('shoot', true); });
+            
+            // Отпускания
+            upBtn.addEventListener('touchend', (e) => { e.preventDefault(); handlePress('up', false); });
+            downBtn.addEventListener('touchend', (e) => { e.preventDefault(); handlePress('down', false); });
+            leftBtn.addEventListener('touchend', (e) => { e.preventDefault(); handlePress('left', false); });
+            rightBtn.addEventListener('touchend', (e) => { e.preventDefault(); handlePress('right', false); });
+            shootBtn.addEventListener('touchend', (e) => { e.preventDefault(); handlePress('shoot', false); });
+        }
+        
+        // Обновление игрока
+        function updatePlayer() {
+            // Движение
+            if ((keys['w'] || keys['arrowup'] || player.isMovingUp) && player.y > 0) {
+                player.y -= player.speed;
+            }
+            if ((keys['s'] || keys['arrowdown'] || player.isMovingDown) && player.y < canvas.height - player.height) {
+                player.y += player.speed;
+            }
+            if ((keys['a'] || keys['arrowleft'] || player.isMovingLeft) && player.x > 0) {
+                player.x -= player.speed;
+            }
+            if ((keys['d'] || keys['arrowright'] || player.isMovingRight) && player.x < canvas.width - player.width) {
+                player.x += player.speed;
+            }
+            
+            // Стрельба
+            const now = Date.now();
+            if ((keys[' '] || player.isShooting) && now - player.lastShot > player.shotDelay) {
+                shootBullet();
+                player.lastShot = now;
+            }
+        }
+        
+        // Выстрел игрока
+        function shootBullet() {
+            bullets.push({
+                x: player.x + player.width / 2,
+                y: player.y,
+                width: 5,
+                height: 15,
+                speed: 10,
+                color: '#4cc9f0'
+            });
+        }
+        
+        // Обновление снарядов
+        function updateBullets() {
+            // Снаряды игрока
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                bullets[i].y -= bullets[i].speed;
+                
+                // Удаление снарядов за пределами экрана
+                if (bullets[i].y < -bullets[i].height) {
+                    bullets.splice(i, 1);
+                    continue;
+                }
+                
+                // Проверка столкновений с врагами
+                for (let j = enemies.length - 1; j >= 0; j--) {
+                    if (checkCollision(bullets[i], enemies[j])) {
+                        // Нанесение урона врагу
+                        enemies[j].health -= 10;
+                        
+                        // Создание эффекта попадания
+                        createHitEffect(bullets[i].x, bullets[i].y);
+                        
+                        // Удаление снаряда
+                        bullets.splice(i, 1);
+                        
+                        // Проверка смерти врага
+                        if (enemies[j].health <= 0) {
+                            // Добавление очков
+                            score += enemies[j].scoreValue;
+                            kills++;
+                            
+                            // Создание эффекта взрыва
+                            createExplosion(enemies[j].x, enemies[j].y, enemies[j].color);
+                            
+                            // Шанс выпадения улучшения
+                            if (Math.random() < waveSettings.powerUpChance) {
+                                createPowerUp(enemies[j].x, enemies[j].y);
+                            }
+                            
+                            // Удаление врага
+                            enemies.splice(j, 1);
+                            
+                            // Обновление интерфейса
+                            updateUI();
+                        }
+                        
+                        break;
+                    }
+                }
+            }
+            
+            // Снаряды врагов
+            for (let i = enemyBullets.length - 1; i >= 0; i--) {
+                enemyBullets[i].y += enemyBullets[i].speed;
+                
+                // Удаление снарядов за пределами экрана
+                if (enemyBullets[i].y > canvas.height) {
+                    enemyBullets.splice(i, 1);
+                    continue;
+                }
+                
+                // Проверка столкновений с игроком
+                if (checkCollision(enemyBullets[i], player)) {
+                    // Нанесение урона игроку
+                    player.health -= 10;
+                    updateHealthBar();
+                    
+                    // Создание эффекта попадания
+                    createHitEffect(enemyBullets[i].x, enemyBullets[i].y, '#e94560');
+                    
+                    // Удаление снаряда
+                    enemyBullets.splice(i, 1);
+                    
+                    // Проверка смерти игрока
+                    if (player.health <= 0) {
+                        gameOver();
+                    }
+                }
+            }
+        }
+        
+        // Обновление врагов
+        function updateEnemies() {
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                const enemy = enemies[i];
+                
+                // Движение к игроку
+                const dx = player.x - enemy.x;
+                const dy = player.y - enemy.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                if (distance > 0) {
+                    enemy.x += (dx / distance) * enemy.speed;
+                    enemy.y += (dy / distance) * enemy.speed;
+                }
+                
+                // Проверка столкновений с игроком
+                if (checkCollision(enemy, player)) {
+                    // Нанесение урона игроку
+                    player.health -= 20;
+                    updateHealthBar();
+                    
+                    // Создание эффекта взрыва
+                    createExplosion(enemy.x, enemy.y, enemy.color);
+                    
+                    // Удаление врага
+                    enemies.splice(i, 1);
+                    
+                    // Проверка смерти игрока
+                    if (player.health <= 0) {
+                        gameOver();
+                    }
+                    
+                    continue;
+                }
+                
+                // Случайная стрельба врагов
+                if (Math.random() < waveSettings.enemyShootChance * wave) {
+                    enemyBullets.push({
+                        x: enemy.x + enemy.width / 2,
+                        y: enemy.y + enemy.height,
+                        width: 5,
+                        height: 15,
+                        speed: 4,
+                        color: '#e94560'
+                    });
+                }
+            }
+            
+            // Проверка завершения волны
+            if (enemies.length === 0) {
+                wave++;
+                spawnWave();
+                updateUI();
+            }
+        }
+        
+        // Создание эффекта попадания
+        function createHitEffect(x, y, color = '#4cc9f0') {
+            for (let i = 0; i < 5; i++) {
+                particles.push({
+                    x: x,
+                    y: y,
+                    size: Math.random() * 4 + 2,
+                    speedX: Math.random() * 6 - 3,
+                    speedY: Math.random() * 6 - 3,
+                    color: color,
+                    life: 20
+                });
+            }
+        }
+        
+        // Создание эффекта взрыва
+        function createExplosion(x, y, color) {
+            for (let i = 0; i < 15; i++) {
+                particles.push({
+                    x: x,
+                    y: y,
+                    size: Math.random() * 6 + 3,
+                    speedX: Math.random() * 8 - 4,
+                    speedY: Math.random() * 8 - 4,
+                    color: color,
+                    life: 30
+                });
+            }
+        }
+        
+        // Создание улучшения
+        function createPowerUp(x, y) {
+            powerUps.push({
+                x: x,
+                y: y,
+                width: 20,
+                height: 20,
+                color: '#9d4edd',
+                type: Math.floor(Math.random() * 3) // 0: здоровье, 1: скорострельность, 2: защита
+            });
+        }
+        
+        // Обновление улучшений
+        function updatePowerUps() {
+            for (let i = powerUps.length - 1; i >= 0; i--) {
+                const powerUp = powerUps[i];
+                
+                // Движение вниз
+                powerUp.y += 2;
+                
+                // Проверка столкновений с игроком
+                if (checkCollision(powerUp, player)) {
+                    // Активация улучшения
+                    activatePowerUp(powerUp.type);
+                    
+                    // Удаление улучшения
+                    powerUps.splice(i, 1);
+                    continue;
+                }
+                
+                // Удаление улучшений за пределами экрана
+                if (powerUp.y > canvas.height) {
+                    powerUps.splice(i, 1);
+                }
+            }
+        }
+        
+        // Активация улучшения
+        function activatePowerUp(type) {
+            switch(type) {
+                case 0: // Здоровье
+                    player.health = Math.min(player.maxHealth, player.health + 30);
+                    updateHealthBar();
+                    break;
+                case 1: // Скорострельность
+                    player.shotDelay = Math.max(100, player.shotDelay - 50);
+                    setTimeout(() => {
+                        player.shotDelay = 300;
+                    }, 10000); // Возврат через 10 секунд
+                    break;
+                case 2: // Защита
+                    player.color = '#9d4edd';
+                    setTimeout(() => {
+                        player.color = '#4cc9f0';
+                    }, 5000); // Возврат через 5 секунд
+                    break;
+            }
+        }
+        
+        // Обновление частиц
+        function updateParticles() {
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const particle = particles[i];
+                
+                particle.x += particle.speedX;
+                particle.y += particle.speedY;
+                particle.life--;
+                
+                if (particle.life <= 0) {
+                    particles.splice(i, 1);
+                }
+            }
+        }
+        
+        // Проверка столкновений
+        function checkCollision(obj1, obj2) {
+            return obj1.x < obj2.x + obj2.width &&
+                   obj1.x + obj1.width > obj2.x &&
+                   obj1.y < obj2.y + obj2.height &&
+                   obj1.y + obj1.height > obj2.y;
+        }
+        
+        // Обновление полоски здоровья
+        function updateHealthBar() {
+            const percent = (player.health / player.maxHealth) * 100;
+            healthFill.style.width = `${percent}%`;
+        }
+        
+        // Обновление интерфейса
+        function updateUI() {
+            scoreElement.textContent = score;
+            waveElement.textContent = wave;
+            killsElement.textContent = kills;
+        }
+        
+        // Конец игры
+        function gameOver() {
+            gameRunning = false;
+            
+            // Обновление рекорда
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('shooterHighScore', highScore);
+            }
+            
+            // Заполнение статистики
+            finalScoreElement.textContent = score;
+            finalHighScoreElement.textContent = highScore;
+            finalWaveElement.textContent = wave;
+            finalKillsElement.textContent = kills;
+            
+            // Показ экрана окончания игры
+            gameOverScreen.style.display = 'flex';
+            
+            // Отмена анимации
+            cancelAnimationFrame(animationFrameId);
+        }
+        
+        // Отрисовка игры
+        function draw() {
+            // Очистка холста
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Отрисовка игрока
+            ctx.fillStyle = player.color;
+            ctx.fillRect(player.x, player.y, player.width, player.height);
+            
+            // Отрисовка снарядов игрока
+            bullets.forEach(bullet => {
+                ctx.fillStyle = bullet.color;
+                ctx.fillRect(bullet.x, bullet.y, bullet.width, bullet.height);
+            });
+            
+            // Отрисовка врагов
+            enemies.forEach(enemy => {
+                // Тело врага
+                ctx.fillStyle = enemy.color;
+                ctx.fillRect(enemy.x, enemy.y, enemy.width, enemy.height);
+                
+                // Полоска здоровья врага
+                const healthPercent = enemy.health / enemy.maxHealth;
+                ctx.fillStyle = '#333';
+                ctx.fillRect(enemy.x, enemy.y - 8, enemy.width, 5);
+                ctx.fillStyle = healthPercent > 0.5 ? '#0f0' : healthPercent > 0.25 ? '#ff0' : '#f00';
+                ctx.fillRect(enemy.x, enemy.y - 8, enemy.width * healthPercent, 5);
+            });
+            
+            // Отрисовка снарядов врагов
+            enemyBullets.forEach(bullet => {
+                ctx.fillStyle = bullet.color;
+                ctx.fillRect(bullet.x, bullet.y, bullet.width, bullet.height);
+            });
+            
+            // Отрисовка частиц
+            particles.forEach(particle => {
+                ctx.globalAlpha = particle.life / 30;
+                ctx.fillStyle = particle.color;
+                ctx.beginPath();
+                ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 1.0;
+            });
+            
+            // Отрисовка улучшений
+            powerUps.forEach(powerUp => {
+                ctx.fillStyle = powerUp.color;
+                ctx.beginPath();
+                ctx.arc(powerUp.x + powerUp.width/2, powerUp.y + powerUp.height/2, powerUp.width/2, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Символ улучшения
+                ctx.fillStyle = '#fff';
+                ctx.font = '14px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                
+                let symbol = '?';
+                if (powerUp.type === 0) symbol = '+';
+                if (powerUp.type === 1) symbol = '⚡';
+                if (powerUp.type === 2) symbol = '🛡';
+                
+                ctx.fillText(symbol, powerUp.x + powerUp.width/2, powerUp.y + powerUp.height/2);
+            });
+            
+            // Отрисовка паузы
+            if (gamePaused) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                ctx.fillStyle = '#fff';
+                ctx.font = '48px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('ПАУЗА', canvas.width / 2, canvas.height / 2);
+                
+                ctx.font = '24px Arial';
+                ctx.fillText('Нажмите P для продолжения', canvas.width / 2, canvas.height / 2 + 50);
+            }
+        }
+        
+        // Игровой цикл
+        function gameLoop() {
+            if (!gameRunning || gamePaused) return;
+            
+            updatePlayer();
+            updateBullets();
+            updateEnemies();
+            updatePowerUps();
+            updateParticles();
+            draw();
+            
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+        
+        // Обработчики кнопок
+        startButton.addEventListener('click', () => {
+            initGame();
+            setupMobileControls();
+        });
+        
+        restartButton.addEventListener('click', () => {
+            initGame();
+        });
+        
+        // Начальная отрисовка
+        draw();
+        
+        // Обработка изменения размера окна
+        window.addEventListener('resize', () => {
+            // Для мобильных устройств
+            if (window.innerWidth <= 850) {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            } else {
+                canvas.width = 800;
+                canvas.height = 600;
+            }
+            
+            // Перемещение игрока в центр при изменении размера
+            if (gameRunning) {
+                player.x = Math.min(player.x, canvas.width - player.width);
+                player.y = Math.min(player.y, canvas.height - player.height);
+            }
+        });
+    </script>
+</body>
+</html>
